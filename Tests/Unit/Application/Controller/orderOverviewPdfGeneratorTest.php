@@ -22,6 +22,9 @@ use D3\PdfDocuments\Application\Model\Registries\registryOrderoverviewInterface;
 use D3\TestingTools\Development\CanAccessRestricted;
 use Generator;
 use OxidEsales\Eshop\Application\Model\Order;
+use OxidEsales\EshopCommunity\Internal\Container\ContainerFactory;
+use OxidEsales\EshopCommunity\Internal\Framework\Module\Facade\ModuleSettingService;
+use OxidEsales\EshopCommunity\Internal\Framework\Module\Facade\ModuleSettingServiceInterface;
 use PHPUnit\Framework\TestCase;
 use ReflectionException;
 
@@ -33,24 +36,46 @@ class orderOverviewPdfGeneratorTest extends TestCase
      * @test
      * @covers \D3\PdfDocuments\Application\Controller\orderOverviewPdfGenerator::generatePdf
      * @throws ReflectionException
+     * @dataProvider generatePdfDevelopmentModeDataProvider
      */
-    public function testGeneratePdf(): void
+    public function testGeneratePdf(bool $settingValue, string $requestValue, bool $expectedDevMode): void
     {
         $document = $this->getMockBuilder(invoicePdf::class)
-            ->onlyMethods(['downloadPdf'])
+            ->onlyMethods(['setDevelopmentMode', 'setOrder', 'downloadPdf'])
             ->getMock();
-        $document->expects($this->once())->method('downloadPdf');
+        $document->expects($this->once())->method('setDevelopmentMode')->with($expectedDevMode);
+        $document->expects($this->once())->method('setOrder');
+        $document->expects($this->once())->method('downloadPdf')->with(0);
+
+        $settingService = $this->getMockBuilder(ModuleSettingService::class)
+            ->onlyMethods(['getBoolean'])
+            ->disableOriginalConstructor()
+            ->getMock();
+        $settingService->expects($this->once())->method('getBoolean')->willReturn($settingValue);
+        $this->addServiceMocks([ModuleSettingServiceInterface::class => $settingService]);
 
         $sut = $this->getMockBuilder(orderOverviewPdfGenerator::class)
             ->onlyMethods(['getPdfClass'])
             ->getMock();
         $sut->expects($this->once())->method('getPdfClass')->willReturn($document);
+        $order = $this->getMockBuilder(Order::class)
+            ->disableOriginalConstructor()
+            ->getMock();
+        $_GET['devmode'] = $requestValue;
 
-        $this->callMethod(
-            $sut,
-            'generatePdf',
-            [oxNew(Order::class)]
-        );
+        try {
+            $sut->generatePdf($order);
+        } finally {
+            ContainerFactory::resetContainer();
+        }
+    }
+
+    public static function generatePdfDevelopmentModeDataProvider(): Generator
+    {
+        yield 'setting disabled and request disabled' => [false, '0', false];
+        yield 'setting disabled and request enabled' => [false, '1', false];
+        yield 'setting enabled and request disabled' => [true, '0', false];
+        yield 'setting enabled and request enabled' => [true, '1', true];
     }
 
     /**
@@ -78,13 +103,7 @@ class orderOverviewPdfGeneratorTest extends TestCase
             $this->expectException(noPdfHandlerFoundException::class);
         }
 
-        $this->assertInstanceOf(
-            pdfdocumentsOrderInterface::class,
-            $this->callMethod(
-                $sut,
-                'getPdfClass',
-            )
-        );
+        $this->assertInstanceOf(pdfdocumentsOrderInterface::class, $sut->getPdfClass());
     }
 
     public static function getPdfClassDataProvider(): Generator

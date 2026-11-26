@@ -1,0 +1,19 @@
+{
+  "source": {
+    "directories": [
+      "vendor/d3/pdfdocuments/Application",
+      "vendor/d3/pdfdocuments/Modules"
+    ]
+  },
+  "bootstrap": "vendor/d3/pdfdocuments/.ci-tools/infection-bootstrap.php",
+  "timeout": 300,
+  "mutators": {
+    "@default": true
+  },
+  "logs": {
+    "json": "../../../../reports/infection/pdfdocuments/infection.json",
+    "html": "../../../../reports/infection/pdfdocuments/infection.html"
+  },
+  "testFramework": "phpunit",
+  "testFrameworkOptions": "--configuration=vendor/d3/pdfdocuments/.ci-tools/phpunit.xml"
+}

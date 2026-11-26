@@ -15,11 +15,16 @@ namespace D3\PdfDocuments\Tests\Unit\Application\Model\AbstractClasses;
 
 use D3\PdfDocuments\Application\Model\AbstractClasses\pdfdocumentsGeneric as pdfdocumentsGenericSut;
 use D3\TestingTools\Development\CanAccessRestricted;
+use OxidEsales\Eshop\Application\Model\Shop;
+use OxidEsales\Eshop\Core\Config;
+use OxidEsales\Eshop\Core\Language;
 use OxidEsales\Eshop\Core\Registry;
 use Generator;
 use PHPUnit\Framework\TestCase;
 use ReflectionException;
+use ReflectionMethod;
 use Spipu\Html2Pdf\Html2Pdf;
+use Spipu\Html2Pdf\MyPdf;
 
 abstract class pdfDocumentsGeneric extends TestCase
 {
@@ -110,32 +115,71 @@ abstract class pdfDocumentsGeneric extends TestCase
     public function testGenPdf(): void
     {
         $html = 'htmlFixture';
+        $originalConfig = Registry::getConfig();
+        $originalLanguage = Registry::getLang();
+        $shop = $this->getMockBuilder(Shop::class)
+            ->onlyMethods(['getFieldData'])
+            ->disableOriginalConstructor()
+            ->getMock();
+        $shop->method('getFieldData')->with('oxname')->willReturn('Shop name');
+        $config = $this->getMockBuilder(Config::class)
+            ->onlyMethods(['getConfigParam', 'getActiveShop'])
+            ->disableOriginalConstructor()
+            ->getMock();
+        $config->method('getConfigParam')->with('sShopURL')->willReturn('https://shop.example/');
+        $config->method('getActiveShop')->willReturn($shop);
+        $language = $this->getMockBuilder(Language::class)
+            ->onlyMethods(['translateString'])
+            ->disableOriginalConstructor()
+            ->getMock();
+        $language->method('translateString')->willReturn('PDF title');
+        Registry::set(Config::class, $config);
+        Registry::set(Language::class, $language);
+
+        $securityServiceType = (new ReflectionMethod(Html2Pdf::class, 'getSecurityService'))
+            ->getReturnType()
+            ->getName();
+        $securityService = $this->getMockBuilder($securityServiceType)
+            ->onlyMethods(['checkValidPath'])
+            ->addMethods(['addAllowedHost'])
+            ->disableOriginalConstructor()
+            ->getMock();
+        $securityService->expects($this->once())
+            ->method('addAllowedHost')
+            ->with(parse_url(Registry::getConfig()->getConfigParam('sShopURL'))['host']);
 
         $html2Pdf = $this->getMockBuilder(Html2Pdf::class)
-            ->onlyMethods(['writeHTML'])
+            ->onlyMethods(['getSecurityService', 'setTestIsImage', 'writeHTML'])
+            ->disableOriginalConstructor()
             ->getMock();
+        $html2Pdf->method('getSecurityService')->willReturn($securityService);
         $html2Pdf->method('writeHTML')->with($this->identicalTo($html));
 
+        $myPdf = $this->getMockBuilder(MyPdf::class)
+            ->onlyMethods(['setAuthor', 'setTitle', 'setCreator', 'setKeywords', 'setSubject'])
+            ->disableOriginalConstructor()
+            ->getMock();
+        $this->setValue($html2Pdf, 'pdf', $myPdf);
+
         $sut = $this->getMockBuilder($this->sutClassName)
-            ->onlyMethods(['getHtml2Pdf', 'getHTMLContent', 'output'])
+            ->onlyMethods(['getHtml2Pdf', 'getHTMLContent', 'getTitleIdent', 'output'])
             ->getMock();
         $sut->method('getHtml2Pdf')->willReturn($html2Pdf);
-        $sut->method('getHTMLContent')->willReturn($html);
+        $sut->expects($this->once())->method('getHTMLContent')->with(0)->willReturn($html);
+        $sut->method('getTitleIdent')->willReturn('pdf-title-ident');
         $sut->method('output')->with(
             $this->identicalTo($html2Pdf),
             $this->identicalTo('fileNameFixture'),
-            $this->identicalTo(pdfdocumentsGenericSut::PDF_DESTINATION_FILEANDDOWNLOAD),
+            $this->identicalTo(pdfdocumentsGenericSut::PDF_DESTINATION_STDOUT),
             $this->identicalTo($html),
         )->willReturn('expectedReturn');
 
-        $this->assertSame(
-            'expectedReturn',
-            $this->callMethod(
-                $sut,
-                'genPdf',
-                [ 'fileNameFixture', 10, pdfdocumentsGenericSut::PDF_DESTINATION_FILEANDDOWNLOAD]
-            )
-        );
+        try {
+            $this->assertSame('expectedReturn', $sut->genPdf('fileNameFixture'));
+        } finally {
+            Registry::set(Config::class, $originalConfig);
+            Registry::set(Language::class, $originalLanguage);
+        }
     }
 
     /**
