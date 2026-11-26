@@ -15,6 +15,7 @@ namespace D3\PdfDocuments\Tests\Unit\Application\Model\AbstractClasses;
 
 use D3\PdfDocuments\Application\Model\AbstractClasses\pdfdocumentsGeneric as pdfdocumentsGenericSut;
 use D3\TestingTools\Development\CanAccessRestricted;
+use OxidEsales\Eshop\Core\Registry;
 use Generator;
 use PHPUnit\Framework\TestCase;
 use ReflectionException;
@@ -51,6 +52,54 @@ abstract class pdfDocumentsGeneric extends TestCase
         );
 
         $this->assertFalse($this->getValue($sut, 'devMode'));
+    }
+
+    /** @test @covers \\D3\\PdfDocuments\\Application\\Model\\AbstractClasses\\pdfdocumentsGeneric::setCreator @covers \\D3\\PdfDocuments\\Application\\Model\\AbstractClasses\\pdfdocumentsGeneric::getCreator */
+    public function testCreatorIsOptionalAndCanBeSet(): void
+    {
+        $sut = oxNew($this->sutClassName);
+
+        $this->assertSame('D³ PDF Documents for OXID eShop', $this->callMethod($sut, 'getCreator'));
+        $sut->setCreator('Test creator');
+        $this->assertSame('D³ PDF Documents for OXID eShop + Test creator', $this->callMethod($sut, 'getCreator'));
+    }
+
+    /** @test @covers \\D3\\PdfDocuments\\Application\\Model\\AbstractClasses\\pdfdocumentsGeneric::setKeywords @covers \\D3\\PdfDocuments\\Application\\Model\\AbstractClasses\\pdfdocumentsGeneric::addKeyword @covers \\D3\\PdfDocuments\\Application\\Model\\AbstractClasses\\pdfdocumentsGeneric::getKeywords @covers \\D3\\PdfDocuments\\Application\\Model\\AbstractClasses\\pdfdocumentsGeneric::setSubject @covers \\D3\\PdfDocuments\\Application\\Model\\AbstractClasses\\pdfdocumentsGeneric::getSubject */
+    public function testPdfMetadataSetters(): void
+    {
+        $sut = oxNew($this->sutClassName);
+
+        $sut->setKeywords('first');
+        $sut->addKeyword('second');
+        $this->assertSame('first,second', $this->callMethod($sut, 'getKeywords'));
+
+        $sut->setKeywords(null);
+        $sut->addKeyword('only');
+        $this->assertSame('only', $this->callMethod($sut, 'getKeywords'));
+
+        $sut->setSubject('subject');
+        $this->assertSame('subject', $this->callMethod($sut, 'getSubject'));
+    }
+
+    /**
+     * @test
+     * @covers \D3\PdfDocuments\Application\Model\AbstractClasses\pdfdocumentsGeneric::setAdminContext
+     * @throws ReflectionException
+     */
+    public function testSetAdminContextReturnsAndRestoresPreviousMode(): void
+    {
+        $sut = oxNew($this->sutClassName);
+        $config = Registry::getConfig();
+        $originalMode = $config->isAdmin();
+
+        $this->assertSame($originalMode, $this->callMethod($sut, 'setAdminContext', [$originalMode]));
+
+        try {
+            $this->assertSame($originalMode, $this->callMethod($sut, 'setAdminContext', [!$originalMode]));
+            $this->assertSame(!$originalMode, $config->isAdmin());
+        } finally {
+            $config->setAdminMode($originalMode);
+        }
     }
 
     /**
@@ -108,6 +157,33 @@ abstract class pdfDocumentsGeneric extends TestCase
                 'getHtml2Pdf'
             )
         );
+    }
+
+    /**
+     * @test
+     * @covers \D3\PdfDocuments\Application\Model\AbstractClasses\pdfdocumentsGeneric::outputDev_saveLocal
+     * @throws ReflectionException
+     */
+    public function testOutputDevSaveLocalReportsFileOpenFailure(): void
+    {
+        $filename = sys_get_temp_dir();
+        $myPdf = $this->getMockBuilder(\Spipu\Html2Pdf\MyPdf::class)
+            ->onlyMethods(['Error'])
+            ->getMock();
+        $myPdf->expects($this->once())
+            ->method('Error')
+            ->with('Unable to create output file: ' . $filename);
+
+        $pdf = oxNew(Html2Pdf::class);
+        $this->setValue($pdf, 'pdf', $myPdf);
+        $sut = oxNew($this->sutClassName);
+
+        set_error_handler(static fn (int $severity, string $message, string $file, int $line): bool => true, E_WARNING);
+        try {
+            $this->assertNull($this->callMethod($sut, 'outputDev_saveLocal', [$pdf, $filename, 'htmlFixture']));
+        } finally {
+            restore_error_handler();
+        }
     }
 
     /**

@@ -170,9 +170,12 @@ class pdfdocumentsImageInlineRenderer
         $mimeType = mime_content_type($filePath) ?: 'application/octet-stream';
         $content  = file_get_contents($filePath);
 
+        // A readable file becoming unreadable between the check and read is a filesystem race.
+        // @codeCoverageIgnoreStart
         if ($content === false) {
             return null;
         }
+        // @codeCoverageIgnoreEnd
 
         return sprintf(
             'data:%s;base64,%s',
