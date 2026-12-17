@@ -1,9 +1,9 @@
 {
     "title": "<i class='fab fa-d3 d3fa-color-blue'></i> PDF Dokumente",
-    "moduleversion": "2.2.0.0",
+    "moduleversion": "2.2.1.0",
     "titledesc": "für den Oxid eShop",
     "author": "D³ Data Development",
-    "moduledate": "25.06.2026",
+    "moduledate": "17.12.2026",
     "editors": "",
     "tagline": "",
     "image": "",
@@ -64,6 +64,7 @@
         "modulename"    : "<i class='fab fa-d3 d3fa-color-blue'></i> PDF Dokumente",
         "menutitle"     : "<i class='fab fa-d3 d3fa-color-blue'></i> PDF Dokumente",
         "modulefolder"  : "pdfdocuments",
+        "metadataident" : "d3PdfDocuments",
         "modcfgident"   : "d3pdfdocuments",
         "composerident" : "d3/pdfdocuments"
     },

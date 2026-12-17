@@ -2,6 +2,16 @@
 title: Modul im Shop aktivieren
 ---
 
-Aktivieren Sie das Modul über den Shopadmin unter [ Erweiterungen ] -> [ Module ]. Klicken Sie nach Auswahl von [ {$menutitle} ] auf den Button [ Aktivieren ].
+### Im Adminbereich
 
-> [!] **Enterprise Editon**: Achten Sie darauf, dass das Modul in weiteren Shops (Mall) ebenfalls aktiviert werden muss, um dessen Funktion dort auch zu nutzen.
+Wählen Sie unter **Erweiterungen → Module** das Modul **{$menutitle}** aus und klicken Sie auf **Aktivieren**.
+
+### Auf der Kommandozeile
+
+Alternativ führen Sie im Hauptverzeichnis Ihres Shops den folgenden Befehl aus.
+
+```bash
+./vendor/bin/oe-console oe:module:activate {$metadataident}
+```
+
+> [i] **Enterprise Edition** – Aktivieren Sie das Modul in jedem Shop, in dem Sie es verwenden möchten. Mit `--shop-id` wählen Sie den jeweiligen Mandanten aus.

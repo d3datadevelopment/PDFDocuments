@@ -12,8 +12,9 @@ title: Systemanforderungen
         * 7.3.x
         * 7.4.x
         * 7.5.x
+        * 7.6.x
 * Themes
-    * Diese Modul bindet sich nicht in Frontendthemes ein und ist daher davon unabhängig
+    * Das Modul ist unabhängig vom verwendeten Frontend-Theme.
 * Template-Engine
     * Smarty
     * Twig
